@@ -44,3 +44,61 @@ To roll back, undo the commit that deployed the bad version, with a new commit:
 
 Argo CD deploys the previous version within three minutes. Do not use
 `kubectl rollout undo`: self-heal would put the bad version back.
+
+
+## Monitoring — M6
+
+Start the local monitoring stack:
+
+```bash
+docker compose -f monitoring/compose.yaml up -d --build
+```
+
+- Application metrics: http://localhost:8080/metrics
+- Prometheus target health: http://localhost:9090/targets (job `app` should be UP)
+- Grafana dashboard: http://localhost:3000/d/notes-api-red (local anonymous access)
+
+The four panels show requests per second by route, the fraction of 5xx responses,
+p95 request duration in seconds, and whether Prometheus can reach the service.
+Generate traffic to see the rate and latency panels move:
+
+```bash
+for i in $(seq 1 300); do curl -s http://localhost:8080/healthz > /dev/null; done
+for i in $(seq 1 30); do curl -s http://localhost:8080/nope > /dev/null; done
+```
+
+`dashboards/notes.json` is the dashboard source. Grafana provisions it with the
+fixed `prometheus` data source UID. Recreate Grafana to verify it survives:
+
+```bash
+docker compose -f monitoring/compose.yaml up -d --force-recreate grafana
+```
+
+The Python client records `http_requests_total{method,route,code}` and
+`http_request_duration_seconds{method,route}`. Route labels use Flask's matched
+route template; unknown URLs share `unmatched`. Request logs are JSON on stdout.
+Kubernetes scrape annotations are strings on `spec.template.metadata.annotations`,
+with port `8080` and path `/metrics`. The Deployment image remains SHA-pinned;
+after publishing the metrics-enabled image, deploy its SHA to enable metrics in
+the cluster as well. The M6 workflow tests the current commit's built image.
+
+The `M6` pull-request workflow runs the instructor's full marker, including
+real traffic, bounded label cardinality, Prometheus scraping, dashboard queries,
+and the Week 11 Terraform checks. To run the local checks (with the lab
+repositories next to this project):
+
+```bash
+.venv/bin/python ../week12-assignment/mark_m6.py --path . \
+  --url http://localhost:8080 --tool terraform \
+  --check-iac ../assignment/check_iac.py
+```
+
+The marker reads committed files; commit first. Without a local Prometheus
+binary, its live scrape check is reported as not checked. The GitHub `M6` job
+has the required Linux tools and runs all four blocks.
+
+Stop only this monitoring stack when finished:
+
+```bash
+docker compose -f monitoring/compose.yaml down
+```

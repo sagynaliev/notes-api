@@ -11,6 +11,10 @@ spec:
       app: notes                      # 3. the label this Deployment owns
   template:
     metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
       labels:
         app: notes                    # 4. the label every Pod gets - the same as 3
     spec:

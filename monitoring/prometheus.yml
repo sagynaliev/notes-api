@@ -1,0 +1,14 @@
+# INF 345 Week 12 - what Prometheus scrapes, and how often.
+global:
+  scrape_interval: 5s          # 15s to 60s is usual in production; 5s makes the lab quick
+
+scrape_configs:
+  - job_name: app
+    metrics_path: /metrics
+    static_configs:
+      # Compose service names resolve inside the monitoring network.
+      - targets: ["app:8080"]
+
+  - job_name: prometheus       # Prometheus watches itself - handy for comparing
+    static_configs:
+      - targets: ["localhost:9090"]
