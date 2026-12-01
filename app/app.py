@@ -2,7 +2,14 @@ import os
 
 from flask import Flask, jsonify, request
 
+# Support both `python app/app.py` and package imports used by pytest.
+if __package__:
+    from .metrics import add_metrics
+else:
+    from metrics import add_metrics
+
 app = Flask(__name__)
+add_metrics(app)
 
 notes = []
 
