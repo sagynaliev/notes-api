@@ -58,6 +58,19 @@ docker compose -f monitoring/compose.yaml up -d --build
 - Prometheus target health: http://localhost:9090/targets (job `app` should be UP)
 - Grafana dashboard: http://localhost:3000/d/notes-api-red (local anonymous access)
 
+If Docker Desktop reports `operation not permitted` when mounting this repository
+from macOS's protected Documents folder, run an identical temporary copy instead:
+
+```bash
+monitoring_dir=$(mktemp -d /private/tmp/inf345-monitoring.XXXXXX)
+cp -R app monitoring dashboards Dockerfile requirements.txt .dockerignore "$monitoring_dir/"
+docker compose -f "$monitoring_dir/monitoring/compose.yaml" up -d --build
+```
+
+Keep `monitoring_dir` in that terminal for later recreation or cleanup commands.
+This avoids changing macOS privacy settings. Git and the marker still use the
+original project repository.
+
 The four panels show requests per second by route, the fraction of 5xx responses,
 p95 request duration in seconds, and whether Prometheus can reach the service.
 Generate traffic to see the rate and latency panels move:
