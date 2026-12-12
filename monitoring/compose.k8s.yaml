@@ -1,0 +1,5 @@
+# Use with compose.yaml and --no-deps prometheus grafana.
+services:
+  prometheus:
+    volumes:
+      - ./prometheus-k8s.yml:/etc/prometheus/prometheus.yml:ro
