@@ -33,6 +33,76 @@ The tests should finish with TESTS: 3/3.
 - `GET /notes` - list all notes
 - `POST /notes` - create a new note
 
+## How to deploy
+
+Prerequisites: a working Kubernetes cluster selected in `kubectl`, and
+Argo CD installed and ready in namespace `argocd`. For a local Kind
+cluster, start Docker Desktop first.
+
+```bash
+kubectl config current-context
+kubectl get nodes
+kubectl get pods -n argocd
+```
+
+If Argo CD is not installed, follow its
+[official installation guide](https://argo-cd.readthedocs.io/en/stable/getting_started/).
+
+CI builds and smoke-tests `linux/amd64` and `linux/arm64` images on their
+native runners, scans both, and publishes their combined image under the
+full commit SHA only on a successful push to `main`. Pull requests test
+both platforms without publishing images.
+
+Before deploying a new version:
+1. Wait for that `main` commit's CI publication to succeed.
+2. Check its tag with
+   `docker buildx imagetools inspect ghcr.io/sagynaliev/notes-api:<full-commit-SHA>`.
+3. Set `spec.template.spec.containers[0].image` in
+   `k8s/deployment.yaml` to that published full SHA, commit the manifest
+   change on a branch, and merge its pull request into `main`.
+   The existing Deployment pin is an older version; changing CI alone
+   does not update running Pods.
+
+The Deployment also requires Secret `app-secret`, key `API_KEY`, in
+namespace `default`. Check for it with
+`kubectl -n default get secret app-secret -o name`. Only if it is absent,
+create a local practice key:
+
+```bash
+kubectl -n default create secret generic app-secret --from-literal=API_KEY="$(openssl rand -hex 32)"
+```
+
+Never commit the Secret or its value. Register the Application:
+
+```bash
+kubectl apply -f argocd/application.yaml
+kubectl get application notes -n argocd
+```
+
+Argo CD follows `main`, reads `k8s/`, and automatically applies the
+ConfigMap, Deployment and Service into `default`. Wait for `Synced`
+and `Healthy`, then verify the rollout and the deployed image:
+
+```bash
+kubectl -n default rollout status deployment/notes --timeout=120s
+kubectl -n default get pods -l app=notes
+kubectl -n default get deployment notes -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
+kubectl -n default port-forward service/notes 18081:80
+```
+
+Keep port-forward running. In another terminal, both requests should
+return HTTP 200:
+
+```bash
+curl -i http://localhost:18081/healthz
+curl -i http://localhost:18081/metrics
+```
+
+If an existing practice Application follows `final-prep`, applying the
+`main` version of `argocd/application.yaml` switches it back to `main`.
+Do this only after its pinned image is published and supports the cluster
+architecture. Roll back with the Git procedure below.
+
 ## Rollback
 
 Argo CD deploys what is on the `main` branch, from the `k8s` folder.
