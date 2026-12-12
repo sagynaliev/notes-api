@@ -60,8 +60,8 @@ Before deploying a new version:
 3. Set `spec.template.spec.containers[0].image` in
    `k8s/deployment.yaml` to that published full SHA, commit the manifest
    change on a branch, and merge its pull request into `main`.
-   The existing Deployment pin is an older version; changing CI alone
-   does not update running Pods.
+   Changing CI alone does not update running Pods. The manifest commit
+   may reference an earlier published application commit.
 
 The Deployment also requires Secret `app-secret`, key `API_KEY`, in
 namespace `default`. Check for it with
@@ -102,6 +102,39 @@ If an existing practice Application follows `final-prep`, applying the
 `main` version of `argocd/application.yaml` switches it back to `main`.
 Do this only after its pinned image is published and supports the cluster
 architecture. Roll back with the Git procedure below.
+
+### Monitor the Kubernetes deployment
+
+The default monitoring stack below runs a separate Compose app. To show
+metrics from Kubernetes instead, keep this port-forward running:
+
+```bash
+kubectl -n default port-forward --address 0.0.0.0 service/notes 18081:80
+```
+
+This temporary binding is reachable on the local network; stop it when
+the demo ends. In another terminal start only the monitoring services:
+
+```bash
+docker compose -f monitoring/compose.yaml -f monitoring/compose.k8s.yaml up -d --no-deps --force-recreate prometheus grafana
+```
+
+Check http://localhost:9090/targets for job `app` at
+`host.docker.internal:18081` with state UP, then open
+http://localhost:3000/d/notes-api-red. This monitors the single Pod
+selected by port-forward, not every replica. Restart port-forward after
+a rollout replaces that Pod.
+
+For the Argo CD UI, keep a separate terminal running:
+
+```bash
+kubectl -n argocd port-forward service/argocd-server 18082:443
+```
+
+Open https://localhost:18082 and verify `notes` is Synced and Healthy
+on `main`. The manifest revision can differ from the application's
+build SHA: verify the full image tag in the Deployment and Pods against
+the successful CI publication.
 
 ## Rollback
 
