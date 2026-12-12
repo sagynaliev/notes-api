@@ -115,3 +115,69 @@ Stop only this monitoring stack when finished:
 ```bash
 docker compose -f monitoring/compose.yaml down
 ```
+
+## How to deploy
+
+Prerequisites: Docker Desktop running, kubectl and Kind installed, a
+Kind cluster named `inf345`, and Argo CD installed and ready in namespace
+`argocd`. Check the selected cluster before deploying:
+
+```bash
+kubectl config current-context
+kubectl get nodes
+kubectl get pods -n argocd
+```
+
+### Local practice on the final-prep branch
+
+This branch uses the local `notes-api:final-prep` image. Build and load it
+into Kind before syncing:
+
+```bash
+docker build --platform linux/arm64 -t notes-api:final-prep .
+kind load docker-image notes-api:final-prep --name inf345
+```
+
+Use `linux/amd64` instead if the cluster nodes use amd64.
+
+The Deployment requires Secret `app-secret` with key `API_KEY` in namespace
+`default`. Only if that Secret does not already exist, create a random
+practice key locally:
+
+```bash
+kubectl -n default create secret generic app-secret --from-literal=API_KEY="$(openssl rand -hex 32)"
+```
+
+Never commit the Secret or its value.
+
+Register the Argo CD Application:
+
+```bash
+kubectl apply -f argocd/application.yaml
+kubectl get application notes -n argocd
+```
+
+The Application follows `final-prep`, reads `k8s/`, and automatically
+syncs the ConfigMap, Deployment and Service into namespace `default`.
+Wait for `Synced` and `Healthy`, then verify:
+
+```bash
+kubectl -n default rollout status deployment/notes --timeout=120s
+kubectl -n default get pods -l app=notes
+kubectl -n default port-forward service/notes 18081:80
+```
+
+Keep port-forward running. In another terminal:
+
+```bash
+curl -i http://localhost:18081/healthz
+curl -i http://localhost:18081/metrics
+```
+
+Both endpoints should return HTTP 200.
+
+This local practice image is not published by CI. For the final
+CI-to-GHCR deployment chain, use a published full commit-SHA image
+compatible with the cluster architecture. Argo CD must follow the
+intended branch. Reverting a deployment commit and pushing that revert
+to the watched branch performs a GitOps rollback.
