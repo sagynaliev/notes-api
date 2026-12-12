@@ -7,7 +7,7 @@ spec:
   project: default               # Argo CD's built-in project
   source:
     repoURL: https://github.com/sagynaliev/notes-api   # 3. my public repository
-    targetRevision: main         # 4. the branch Argo CD follows
+    targetRevision: final-prep         # 4. the branch Argo CD follows
     path: k8s                    # 5. the folder with my M4 manifests
   destination:
     server: https://kubernetes.default.svc   # this cluster
