@@ -47,7 +47,7 @@ spec:
                   key: API_KEY          #    the key inside app-secret - you choose it
           readinessProbe:            # "should this Pod get traffic now?"
             httpGet:
-              path: /wrong            # 11. your contract's health endpoint
+              path: /healthz            # 11. your contract's health endpoint
               port: http             # 12. which port? the name of the port above works
             periodSeconds: 5
             failureThreshold: 3
