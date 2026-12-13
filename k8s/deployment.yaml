@@ -5,7 +5,7 @@ kind: Deployment
 metadata:
   name: notes                         # 1. your service's name, e.g. notes
 spec:
-  replicas: 3                     # 2. how many copies? at least 2 - one may fail while one serves
+  replicas: 2                     # 2. how many copies? at least 2 - one may fail while one serves
   selector:
     matchLabels:
       app: notes                      # 3. the label this Deployment owns
